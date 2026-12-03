@@ -24,7 +24,10 @@ fn version_reports_the_package_version() {
     for flag in ["version", "--version"] {
         let output = check(&[flag]);
         assert!(output.status.success());
-        assert_eq!(output.stdout, b"check 0.1.0\n");
+        assert_eq!(
+            output.stdout,
+            concat!("check ", env!("CARGO_PKG_VERSION"), "\n").as_bytes()
+        );
     }
 }
 

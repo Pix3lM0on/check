@@ -10,7 +10,26 @@ Run `check help` to list commands and `check version` to print the version.
 
 ## Installation
 
-On Linux, build and install from the repository with Cargo:
+Download Check 1.0.0 for Linux x86-64 or ARM64 from the
+[GitHub release](https://github.com/Pix3lM0on/check/releases/tag/v1.0.0).
+The release includes Debian packages and generic archives with a static
+binary. Use `uname -m` to choose between `x86_64` and `aarch64` downloads.
+
+Download `SHA256SUMS` alongside your chosen file. From the download directory,
+verify the checksum before installing:
+
+```sh
+sha256sum --check --ignore-missing SHA256SUMS
+```
+
+On Debian or Ubuntu, install the package for your architecture:
+
+```sh
+sudo apt install ./check_1.0.0_amd64.deb
+```
+
+On other Linux distributions, extract the archive and run the included
+`check` binary. To install from source instead, run:
 
 ```sh
 cargo install --path . --locked
@@ -63,10 +82,5 @@ human-readable `message`. Use the exit code or `kind` in scripts.
 | 1 | `check_error` | The check could not run, for example because there was no readable CPU temperature sensor. |
 | 2 | `usage_error` | The command was unknown, incomplete, or received invalid arguments. |
 
-Future checks and external plugins must provide typed data or structured
-errors and use these same envelopes and exit codes. Check owns the
-`--json` flag and rendering. Plugin discovery and transport are still open
-design decisions.
-
-## Creating your own "check"
-*Coming Soon*
+See [CHANGELOG.md](CHANGELOG.md) for release history. External plugin support
+is planned for 1.1.0.
