@@ -65,8 +65,30 @@ human-readable `message`. Use the exit code or `kind` in scripts.
 
 Future checks and external plugins must provide typed data or structured
 errors and use these same envelopes and exit codes. Check owns the
-`--json` flag and rendering. Plugin discovery and transport are still open
-design decisions.
+`--json` flag and rendering.
 
-## Creating your own "check"
-*Coming Soon*
+## Plugin development
+
+Check resolves these paths without creating directories:
+
+| Purpose | XDG variable | Default Check directory |
+| --- | --- | --- |
+| Configuration | `XDG_CONFIG_HOME` | `$HOME/.config/check` |
+| Data | `XDG_DATA_HOME` | `$HOME/.local/share/check` |
+| Cache | `XDG_CACHE_HOME` | `$HOME/.cache/check` |
+| State | `XDG_STATE_HOME` | `$HOME/.local/state/check` |
+
+An absolute override replaces the corresponding base path, then Check
+appends `check`. Unset, empty, and relative values use the defaults.
+If no absolute home directory can be resolved, only paths with valid
+overrides are available.
+
+External plugins live in one directory each under the Check data
+directory's `plugins/` subdirectory. The discovery code scans immediate
+child directories for regular `whoami.json` files up to 1 MiB. It collects
+JSON objects and records unreadable or malformed manifests individually.
+It skips symlinked child directories and flags symlinked manifests.
+
+External commands appear in help and run only when invoked. Plugins execute
+with your permissions and are not sandboxed. See the [plugin guide](docs/plugins.md)
+for the manifest, process protocol, timeout settings, and example plugin.

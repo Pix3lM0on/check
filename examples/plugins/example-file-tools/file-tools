@@ -1,0 +1,32 @@
+#!/usr/bin/env python3
+"""Minimal Check protocol v1 plugin."""
+
+import json
+import os
+import sys
+
+
+def fail(kind, message, code):
+    print(json.dumps({"error": {"kind": kind, "message": message}}))
+    return code
+
+
+def main():
+    if (
+        os.environ.get("CHECK_PLUGIN_PROTOCOL") != "1"
+        or os.environ.get("CHECK_PLUGIN_COMMAND") != "files count"
+    ):
+        return fail("check_error", "unsupported plugin invocation", 1)
+    if len(sys.argv) != 2:
+        return fail("usage_error", "expected one directory argument", 2)
+    try:
+        with os.scandir(sys.argv[1]) as entries:
+            count = sum(entry.is_file(follow_symlinks=False) for entry in entries)
+    except OSError as error:
+        return fail("check_error", error.strerror or "unable to read directory", 1)
+    print(json.dumps({"data": {"count": count}, "text": f"{count} files"}))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

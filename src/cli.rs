@@ -1,5 +1,5 @@
 use crate::{
-    checks,
+    checks, external,
     output::{Data, Error, HelpCommand, Report},
 };
 use std::ffi::OsString;
@@ -35,44 +35,112 @@ pub fn no_arguments(args: &[OsString], usage: &str) -> Result<(), Error> {
     }
 }
 
-pub fn run(args: &[OsString]) -> Result<Report, Error> {
-    let registry = checks::BUILT_INS;
-    let Some((first, rest)) = args.split_first() else {
-        return Ok(help(registry));
-    };
-    match first.to_str() {
-        Some("help" | "--help" | "-h") => {
-            no_arguments(rest, "help")?;
-            Ok(help(registry))
+const HELP_NAMES: &[&str] = &["help", "--help", "-h"];
+const VERSION_NAMES: &[&str] = &["version", "--version", "-V"];
+
+struct Registered<'a> {
+    path: Vec<&'a str>,
+    usage: &'a str,
+    description: &'a str,
+    handler: Handler<'a>,
+}
+
+enum Handler<'a> {
+    BuiltIn(&'a Check),
+    External(&'a external::Command),
+}
+
+impl<'a> From<&'a Check> for Registered<'a> {
+    fn from(check: &'a Check) -> Self {
+        Self {
+            path: check.path.to_vec(),
+            usage: check.usage,
+            description: check.description,
+            handler: Handler::BuiltIn(check),
         }
-        Some("version" | "--version" | "-V") => {
-            no_arguments(rest, "version")?;
-            Ok(Report {
-                command: "version".into(),
-                data: Data::Version {
-                    version: env!("CARGO_PKG_VERSION"),
-                },
-            })
-        }
-        _ => dispatch(registry, args),
     }
 }
 
-fn dispatch(registry: &[Check], args: &[OsString]) -> Result<Report, Error> {
+impl<'a> From<&'a external::Command> for Registered<'a> {
+    fn from(command: &'a external::Command) -> Self {
+        Self {
+            path: command.path.iter().map(String::as_str).collect(),
+            usage: &command.usage,
+            description: &command.description,
+            handler: Handler::External(command),
+        }
+    }
+}
+
+pub fn run(args: &[OsString]) -> Result<Report, Error> {
+    let first = args.first().and_then(|arg| arg.to_str());
+    if first.is_some_and(|word| VERSION_NAMES.contains(&word)) {
+        no_arguments(&args[1..], "version")?;
+        return Ok(Report {
+            command: "version".into(),
+            data: Data::Version {
+                version: env!("CARGO_PKG_VERSION"),
+            },
+        });
+    }
+    let wants_help = first.is_some_and(|word| HELP_NAMES.contains(&word));
+    if wants_help {
+        no_arguments(&args[1..], "help")?;
+    }
+
+    if !wants_help
+        && let Some(check) = checks::BUILT_INS
+            .iter()
+            .filter(|check| {
+                args.get(..check.path.len())
+                    .is_some_and(|prefix| matches_path(prefix, check.path))
+            })
+            .max_by_key(|check| check.path.len())
+    {
+        // Reserved paths guarantee a plugin cannot win this match.
+        return dispatch(&[Registered::from(check)], args);
+    }
+
+    let mut reserved: Vec<_> = checks::BUILT_INS.iter().map(|check| check.path).collect();
+    reserved.extend(
+        HELP_NAMES
+            .iter()
+            .chain(VERSION_NAMES)
+            .map(std::slice::from_ref),
+    );
+    let plugins = external::load_commands(&reserved);
+    let registry: Vec<_> = checks::BUILT_INS
+        .iter()
+        .map(Registered::from)
+        .chain(plugins.iter().map(Registered::from))
+        .collect();
+    if wants_help || args.is_empty() {
+        Ok(help(&registry))
+    } else {
+        dispatch(&registry, args)
+    }
+}
+
+fn dispatch(registry: &[Registered<'_>], args: &[OsString]) -> Result<Report, Error> {
     // A longer registered path takes precedence over a command that accepts
     // the same tokens as arguments.
     let command = registry
         .iter()
         .filter(|command| {
             args.get(..command.path.len())
-                .is_some_and(|prefix| matches_path(prefix, command.path))
+                .is_some_and(|prefix| matches_path(prefix, &command.path))
         })
         .max_by_key(|command| command.path.len());
 
     if let Some(command) = command {
+        let remaining = &args[command.path.len()..];
+        let data = match command.handler {
+            Handler::BuiltIn(check) => (check.run)(remaining)?,
+            Handler::External(plugin) => plugin.run(remaining)?,
+        };
         return Ok(Report {
             command: command.path.join(" "),
-            data: (command.run)(&args[command.path.len()..])?,
+            data,
         });
     }
 
@@ -83,7 +151,7 @@ fn dispatch(registry: &[Check], args: &[OsString]) -> Result<Report, Error> {
         .join(" ");
     let kind = if registry
         .iter()
-        .any(|command| command.path.len() > args.len() && matches_path(args, command.path))
+        .any(|command| command.path.len() > args.len() && matches_path(args, &command.path))
     {
         "incomplete command"
     } else {
@@ -96,20 +164,20 @@ fn matches_path(args: &[OsString], path: &[&str]) -> bool {
     args.iter().zip(path).all(|(arg, word)| arg == word)
 }
 
-fn help(registry: &[Check]) -> Report {
+fn help(registry: &[Registered<'_>]) -> Report {
     let mut commands = vec![
         HelpCommand {
-            usage: "help, --help, -h",
-            description: "Show this help",
+            usage: HELP_NAMES.join(", "),
+            description: "Show this help".into(),
         },
         HelpCommand {
-            usage: "version, --version, -V",
-            description: "Show the version",
+            usage: VERSION_NAMES.join(", "),
+            description: "Show the version".into(),
         },
     ];
     commands.extend(registry.iter().map(|command| HelpCommand {
-        usage: command.usage,
-        description: command.description,
+        usage: command.usage.into(),
+        description: command.description.into(),
     }));
     Report {
         command: "help".into(),
@@ -126,7 +194,7 @@ mod tests {
 
     #[test]
     fn longest_path_wins_and_receives_only_its_arguments() {
-        let registry = [
+        let checks = [
             Check {
                 path: &["file"],
                 usage: "file <path>",
@@ -143,6 +211,7 @@ mod tests {
                 },
             },
         ];
+        let registry = checks.iter().map(Registered::from).collect::<Vec<_>>();
         let args = ["file", "count", "by", "m p3"].map(OsString::from);
         assert!(
             matches!(dispatch(&registry, &args), Ok(Report { command, data: Data::Version { version: "matched" } }) if command == "file count by")

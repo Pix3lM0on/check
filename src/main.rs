@@ -1,5 +1,6 @@
 mod checks;
 mod cli;
+mod external;
 mod output;
 
 use std::io::{self, Write};

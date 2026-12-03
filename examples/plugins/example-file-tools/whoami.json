@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "protocol_version": 1,
+  "id": "example-file-tools",
+  "name": "Example File Tools",
+  "version": "0.1.0",
+  "license": "MIT",
+  "executable": "file-tools",
+  "commands": [
+    {
+      "path": ["files", "count"],
+      "description": "Count regular files directly inside a directory",
+      "arguments": "<directory>"
+    }
+  ]
+}

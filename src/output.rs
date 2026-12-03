@@ -1,6 +1,7 @@
 use std::fmt::{self, Write as _};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 
 #[derive(Serialize)]
 pub struct CoreUsage {
@@ -18,8 +19,8 @@ pub struct TemperatureSensor {
 
 #[derive(Serialize)]
 pub struct HelpCommand {
-    pub usage: &'static str,
-    pub description: &'static str,
+    pub usage: String,
+    pub description: String,
 }
 
 #[derive(Serialize)]
@@ -41,6 +42,12 @@ pub enum Data {
         usage: &'static str,
         commands: Vec<HelpCommand>,
     },
+    Plugin {
+        #[serde(flatten)]
+        data: Map<String, Value>,
+        #[serde(skip)]
+        text: String,
+    },
     Version {
         version: &'static str,
     },
@@ -52,7 +59,7 @@ pub struct Report {
     pub data: Data,
 }
 
-#[derive(Serialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(tag = "kind", content = "message")]
 pub enum Error {
     #[serde(rename = "usage_error")]
@@ -62,6 +69,12 @@ pub enum Error {
 }
 
 impl Error {
+    pub fn message(&self) -> &str {
+        match self {
+            Self::Usage(message) | Self::Check(message) => message,
+        }
+    }
+
     pub fn exit_code(&self) -> u8 {
         match self {
             Self::Usage(_) => 2,
@@ -135,6 +148,7 @@ impl fmt::Display for Data {
                 }
                 Ok(())
             }
+            Self::Plugin { text, .. } => out.write_str(text),
             Self::Version { version } => write!(out, "check {version}"),
         }
     }
