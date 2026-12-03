@@ -12,14 +12,20 @@ Run `check help` to list commands and `check version` to print the version.
 
 Download Check 1.0.0 for Linux x86-64 or ARM64 from the
 [GitHub release](https://github.com/Pix3lM0on/check/releases/tag/v1.0.0).
-The release includes Debian packages and generic archives with a static
-binary. Use `uname -m` to choose between `x86_64` and `aarch64` downloads.
+The release includes an Arch Linux x86-64 package, Debian packages, and
+generic archives with a static binary. Use `uname -m` to choose between `x86_64` and `aarch64` downloads.
 
 Download `SHA256SUMS` alongside your chosen file. From the download directory,
 verify the checksum before installing:
 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS
+```
+
+On Arch Linux x86-64, install the package with Pacman:
+
+```sh
+sudo pacman -U ./check-cli-1.0.0-1-x86_64.pkg.tar.zst
 ```
 
 On Debian or Ubuntu, install the package for your architecture:

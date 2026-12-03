@@ -8,5 +8,6 @@
   errors. Exit codes distinguish successful checks, check failures, and usage
   errors.
 - Linux x86-64 and ARM64 downloads include static binaries and Debian packages.
+  Arch Linux x86-64 also has a Pacman package.
 
 External plugins are planned for 1.1.0.

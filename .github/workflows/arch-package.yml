@@ -1,0 +1,47 @@
+name: Arch Linux release package
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag with an attached draft release
+        required: true
+      run_id:
+        description: Successful Linux release packages workflow run for the tag
+        required: true
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag }}
+      RUN_ID: ${{ inputs.run_id }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Verify the tag, workflow run, and draft
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
+          tag_sha=$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)
+          gh run view "$RUN_ID" --json conclusion,headSha,workflowName \
+            | jq -e --arg sha "$tag_sha" \
+              '.conclusion == "success" and .headSha == $sha and .workflowName == "Linux release packages"'
+      - name: Build, install, and test the Arch package
+        run: |
+          gh run download "$RUN_ID" --name check-linux-packages --dir release-assets
+          (cd release-assets && sha256sum --strict -c SHA256SUMS)
+          scripts/package-arch.sh release-assets "${TAG#v}"
+      - name: Upload the package and updated checksums
+        run: |
+          cd release-assets
+          package="check-cli-${TAG#v}-1-x86_64.pkg.tar.zst"
+          sha256sum "./$package" >> SHA256SUMS
+          sha256sum --strict -c SHA256SUMS
+          gh release upload "$TAG" "$package"
+          gh release upload "$TAG" SHA256SUMS --clobber

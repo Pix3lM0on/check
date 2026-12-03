@@ -1,0 +1,16 @@
+pkgname=check-cli
+pkgver=${CHECK_RELEASE_VERSION:?Set CHECK_RELEASE_VERSION}
+pkgrel=1
+pkgdesc='Grammatically intuitive command-line checking utility'
+arch=('x86_64')
+url='https://github.com/Pix3lM0on/check'
+license=('MIT')
+options=('!strip')
+source=("check-$pkgver-linux-x86_64.tar.gz")
+sha256sums=("${CHECK_SOURCE_SHA256:?Set CHECK_SOURCE_SHA256}")
+
+package() {
+    local unpacked="$srcdir/check-$pkgver-linux-x86_64"
+    install -Dm755 "$unpacked/check" "$pkgdir/usr/bin/check"
+    install -Dm644 "$unpacked/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
