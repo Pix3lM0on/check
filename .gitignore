@@ -1,0 +1,15 @@
+# Cargo build outputs
+/target/
+
+# Workspace-local toolchains
+/.tools/
+/.rustup/
+/.cargo/bin/
+/.cargo/registry/
+/.cargo/git/
+
+# Temporary files
+/tmp/
+/scratch/
+*.tmp
+*.swp
